@@ -4,7 +4,7 @@ import Revision from '../models/Revision.js';
 import { notFound } from '../utils/errors.js';
 import { toSlug } from '../utils/validation.js';
 import { listRevisions, recordRevision } from '../services/revisions.js';
-import { projectPath, recordPathChange } from '../services/redirects.js';
+import { clearRedirectFrom, projectPath, recordPathChange } from '../services/redirects.js';
 
 async function uniqueSlug(base, excludeId) {
   const root = toSlug(base) || 'project';
@@ -42,6 +42,7 @@ export async function create(req, res) {
   if (data.order === undefined) data.order = await Project.countDocuments();
   if (data.status === 'published') data.publishedAt = new Date();
   const project = await Project.create(data);
+  if (project.status === 'published') await clearRedirectFrom(projectPath(project.slug));
   await recordRevision({ contentType: 'project', contentId: project._id, snapshot: snapshot(project), author: req.user._id, action: 'update', note: 'Created' });
   res.status(201).json(project);
 }
@@ -59,6 +60,7 @@ export async function update(req, res) {
   if (data.order === undefined) delete data.order;
   project.set(data);
   await project.save();
+  if (project.status === 'published') await clearRedirectFrom(projectPath(project.slug));
   await recordRevision({ contentType: 'project', contentId: project._id, snapshot: snapshot(project), author: req.user._id, action: 'update' });
   res.json(project);
 }

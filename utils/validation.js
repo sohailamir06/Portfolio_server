@@ -34,7 +34,8 @@ const SAFE_PROTOCOLS = ['http:', 'https:', 'mailto:', 'tel:'];
 export function isSafeUrl(value) {
   if (value === '' || value == null) return true;
   const v = String(value).trim();
-  if (/[\s<>"]/.test(v)) return false;
+  // Backslashes are rejected: browsers treat "/\evil.com" like "//evil.com" (an off-site link / open redirect).
+  if (/[\s<>"\\]/.test(v)) return false;
   if (v.startsWith('#')) return true;
   if (v.startsWith('/') && !v.startsWith('//')) return true;
   try {
@@ -79,6 +80,8 @@ const RICH_TEXT_OPTIONS = {
   transformTags: {
     a: (tagName, attribs) => {
       const out = { ...attribs };
+      // Same link rule as everywhere else (blocks e.g. "/\evil.com", which browsers open off-site).
+      if (out.href && !isSafeUrl(out.href)) delete out.href;
       if (out.target === '_blank') out.rel = 'noopener noreferrer';
       else delete out.target;
       return { tagName, attribs: out };

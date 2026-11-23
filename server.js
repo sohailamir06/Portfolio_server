@@ -21,6 +21,9 @@ async function main() {
     console.log('Media provider: local disk (server/uploads). Set MEDIA_PROVIDER=cloudinary for cloud storage.');
   }
 
+  if (env.isProd && !env.TRUST_PROXY) {
+    console.warn('⚠  TRUST_PROXY is off. If this server runs behind a proxy/load balancer (Render, Heroku, nginx…), set TRUST_PROXY=1 or all visitors will share one rate limit.');
+  }
   const server = createApp().listen(env.PORT, () => {
     console.log(`API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
   });

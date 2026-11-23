@@ -6,7 +6,7 @@ import Media from '../models/Media.js';
 import WebsiteSettings from '../models/WebsiteSettings.js';
 
 const PLACEHOLDER_NAME = '[Developer Name]';
-const SAMPLE_TEXT = /Sample content|Sample entry|Sample project entry|\(replace me\)/i;
+const SAMPLE_TEXT = /Sample content|Sample entry|Sample project entry|\(replace me\)|Upload your résumé PDF in/i;
 
 /**
  * Checklist of things a site owner should fix before sharing the portfolio.
@@ -34,6 +34,8 @@ export async function siteHealth() {
   const projectsWithoutStory = projects.filter((p) => !p.role && !(p.highlights || []).length);
   const aboutPage = pages.find((p) => p.pageType === 'about');
   const resumeLive = published.some((p) => p.pageType === 'resume');
+  // A CV can be linked in Settings or directly on a Résumé section's download button.
+  const resumeLinkedOnPage = published.some((p) => p.published.sections.some((sec) => sec.type === 'resume' && sec.data?.downloadButton?.url));
   const homeLink = home ? `/admin/pages/${home._id}/edit` : '/admin/pages';
   const names = (list, key) => list.slice(0, 3).map((x) => x[key]).join(', ') + (list.length > 3 ? ` and ${list.length - 3} more` : '');
 
@@ -109,7 +111,7 @@ export async function siteHealth() {
     },
     {
       id: 'resume',
-      ok: !resumeLive || Boolean(settings?.resume?.url),
+      ok: !resumeLive || Boolean(settings?.resume?.url) || resumeLinkedOnPage,
       level: 'info',
       title: 'Upload your résumé',
       detail: 'The Résumé page is published but no PDF is linked.',

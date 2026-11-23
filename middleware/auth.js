@@ -15,9 +15,9 @@ export const cookieOptions = () => ({
 });
 
 /** The CSRF token lives inside the signed session and is handed to the SPA via /api/auth/me (kept in memory only). */
-export function issueSession(res, user) {
-  const csrf = crypto.randomBytes(24).toString('hex');
+export function issueSession(res, user, csrf = crypto.randomBytes(24).toString('hex')) {
   const token = jwt.sign({ sub: user.id, role: user.role, csrf }, env.SESSION_SECRET, {
+    algorithm: 'HS256',
     expiresIn: `${env.SESSION_TTL_HOURS}h`,
   });
   res.cookie(SESSION_COOKIE, token, cookieOptions());
@@ -34,12 +34,16 @@ export async function requireAuth(req, _res, next) {
   if (!token) throw unauthorized();
   let payload;
   try {
-    payload = jwt.verify(token, env.SESSION_SECRET);
+    payload = jwt.verify(token, env.SESSION_SECRET, { algorithms: ['HS256'] });
   } catch {
     throw unauthorized('Your session has expired. Please sign in again.');
   }
   const user = await User.findById(payload.sub);
   if (!user || user.status !== 'active') throw unauthorized('Account is not active');
+  // A password change signs out every session that was issued before it.
+  if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+    throw unauthorized('Your session has expired. Please sign in again.');
+  }
   req.user = user;
   req.session = payload;
   next();

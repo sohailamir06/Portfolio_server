@@ -53,7 +53,7 @@ export const SECTION_TYPES = {
     githubUrl: safeUrl.default(''),
     linkedinUrl: safeUrl.default(''),
     showResume: z.boolean().default(false),
-    resumeLabel: text(60, 'Download Résumé'),
+    resumeLabel: text(60), // empty = use Settings → Résumé → Link text
     availability: z
       .object({ show: z.boolean().default(true), text: text(120, 'Available for new opportunities') })
       .default({}),
@@ -145,7 +145,7 @@ export const SECTION_TYPES = {
     heading: text(200, 'Résumé'),
     body: rich(''),
     downloadButton: button({ label: 'Download Résumé (PDF)', url: '', style: 'primary' }),
-    showEmbed: z.boolean().default(true),
+    showEmbed: z.boolean().default(false), // legacy: inline PDF preview was removed; kept so old saved data still validates
   }),
 
   // Student-focused: degrees, courses and results.

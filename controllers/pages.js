@@ -2,7 +2,7 @@ import Page from '../models/Page.js';
 import Revision from '../models/Revision.js';
 import { badRequest, notFound } from '../utils/errors.js';
 import { listRevisions, recordRevision } from '../services/revisions.js';
-import { pagePath, recordPathChange } from '../services/redirects.js';
+import { clearRedirectFrom, pagePath, recordPathChange } from '../services/redirects.js';
 import { defaultPages } from '../services/defaults.js';
 import { createSection, sectionDefaults, sectionsSchema } from '../sections/index.js';
 import { toPublicPage } from './public.js';
@@ -90,6 +90,7 @@ export async function publish(req, res) {
   page.publishedAt = new Date();
   page.publishedBy = req.user._id;
   await page.save();
+  await clearRedirectFrom(pagePath(page.slug));
 
   await recordRevision({
     contentType: 'page',

@@ -16,6 +16,11 @@ export async function recordPathChange(oldPath, newPath) {
   );
 }
 
+/** Content just went live at `path`: an old redirect from that path would hide it on direct loads. */
+export async function clearRedirectFrom(path) {
+  if (path) await Redirect.deleteOne({ from: path });
+}
+
 export async function resolveRedirect(path) {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
   const hit = await Redirect.findOneAndUpdate({ from: clean }, { $inc: { hits: 1 } }, { new: true }).lean();

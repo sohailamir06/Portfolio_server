@@ -10,7 +10,8 @@ import ContactMessage from '../models/ContactMessage.js';
 import Revision from '../models/Revision.js';
 import Redirect from '../models/Redirect.js';
 import User from '../models/User.js';
-import { badRequest, notFound } from '../utils/errors.js';
+import { badRequest, forbidden, notFound } from '../utils/errors.js';
+import { issueSession } from '../middleware/auth.js';
 import { listRevisions, recordRevision } from '../services/revisions.js';
 import { siteHealth } from '../services/siteHealth.js';
 import { navigationSchema, projectSchema } from '../validators/content.js';
@@ -64,9 +65,15 @@ export async function updateSettings(req, res) {
 }
 
 // ---------- Generic revision history ----------
+/** Settings are admin-only (see PUT /admin/settings), so their history must be too. */
+function assertCanTouch(req, contentType) {
+  if (contentType === 'settings' && req.user?.role !== 'admin') throw forbidden('Only admins can view or restore website settings history');
+}
+
 export async function listRevisionsFor(req, res) {
   const { contentType, contentId } = req.query;
   if (!['page', 'project', 'settings', 'navigation'].includes(contentType)) throw badRequest('Unknown content type');
+  assertCanTouch(req, contentType);
   let id = contentId;
   if (contentType === 'settings') id = (await loadSettings())._id;
   if (contentType === 'navigation') {
@@ -80,6 +87,7 @@ export async function listRevisionsFor(req, res) {
 export async function getRevision(req, res) {
   const rev = await Revision.findById(req.params.id).populate('author', 'name').lean();
   if (!rev) throw notFound('Revision not found');
+  assertCanTouch(req, rev.contentType);
   res.json(rev);
 }
 
@@ -87,6 +95,7 @@ export async function getRevision(req, res) {
 export async function restoreRevision(req, res) {
   const rev = await Revision.findById(req.params.id).lean();
   if (!rev) throw notFound('Revision not found');
+  assertCanTouch(req, rev.contentType);
   const author = req.user._id;
 
   if (rev.contentType === 'page') {
@@ -177,6 +186,8 @@ export async function updateUser(req, res) {
   user.set(data);
   if (password) await user.setPassword(password);
   await user.save();
+  // Changing your own password signs out other devices but keeps this browser signed in (same CSRF token).
+  if (password && String(user._id) === String(req.user._id)) issueSession(res, user, req.session.csrf);
   res.json(user);
 }
 

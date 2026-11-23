@@ -120,7 +120,7 @@ export function defaultPages() {
       sections: [
         createSection('resume', {
           eyebrow: 'Résumé',
-          body: '<p>Upload your résumé PDF in <strong>Admin → Media</strong>, then set its link in <strong>Admin → Settings → Résumé</strong> or on this section’s download button.</p>',
+          body: '<p>A one-page summary of my experience, skills and education. Download the PDF below.</p>',
         }),
       ],
     },

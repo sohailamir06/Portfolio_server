@@ -18,12 +18,15 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ROLES, default: 'admin' },
     status: { type: String, enum: ['active', 'disabled'], default: 'active' },
     lastLoginAt: Date,
+    // Sessions issued before this moment are rejected (set whenever the password changes).
+    passwordChangedAt: Date,
   },
   { timestamps: true },
 );
 
 userSchema.methods.setPassword = async function setPassword(password) {
   this.passwordHash = await bcrypt.hash(password, 12);
+  if (!this.isNew) this.passwordChangedAt = new Date();
 };
 
 userSchema.methods.checkPassword = function checkPassword(password) {
