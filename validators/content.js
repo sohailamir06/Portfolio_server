@@ -12,16 +12,23 @@ const image = z
 const tags = z.array(plainText(60).min(1)).max(40).default([]);
 
 // ---- Pages ----
+// Addresses already used by the app itself: a page there would never be reachable.
+// ("projects" is allowed: /projects is the Projects page; project details live under /projects/<slug>.)
+const RESERVED_SLUGS = ['admin', 'api', 'preview', 'uploads'];
+const pageSlug = slug.refine((v) => !RESERVED_SLUGS.includes(v), {
+  message: `This web address is used by the site itself. Please choose another (not ${RESERVED_SLUGS.join(', ')}).`,
+});
+
 export const pageCreateSchema = z.object({
   title: plainText(120).min(1, 'Title is required'),
-  slug,
+  slug: pageSlug,
   pageType: z.enum(PAGE_TYPES).default('custom'),
   template: z.enum(['blank', 'standard']).default('standard'),
 });
 
 export const pageMetaSchema = z
   .object({
-    slug: slug.optional(),
+    slug: pageSlug.optional(),
     pageType: z.enum(PAGE_TYPES).optional(),
   })
   .strict();
@@ -189,7 +196,9 @@ export const redirectSchema = z.object({
     .string()
     .trim()
     .regex(/^\/[^\s?#]*$/, 'Must be a site path starting with /')
-    .refine((v) => !v.startsWith('/api') && !v.startsWith('/admin'), 'Cannot redirect /api or /admin paths'),
+    .refine((v) => !v.startsWith('/api') && !v.startsWith('/admin'), 'Cannot redirect /api or /admin paths')
+    // Incoming paths are matched without a trailing slash, so store them the same way.
+    .transform((v) => (v.length > 1 ? v.replace(/\/+$/, '') || '/' : v)),
   to: safeUrl.refine((v) => v !== '', 'Please add the new address'),
   statusCode: z.union([z.literal(301), z.literal(302)]).default(301),
 });

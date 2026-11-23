@@ -6,7 +6,9 @@ import Experience from '../models/Experience.js';
 import Navigation from '../models/Navigation.js';
 import WebsiteSettings from '../models/WebsiteSettings.js';
 import ContactMessage from '../models/ContactMessage.js';
-import { notFound } from '../utils/errors.js';
+import Media from '../models/Media.js';
+import { Readable } from 'node:stream';
+import { AppError, notFound } from '../utils/errors.js';
 import { notifyNewMessage } from '../services/email.js';
 import { resolveRedirect } from '../services/redirects.js';
 import { env } from '../config/env.js';
@@ -95,6 +97,43 @@ export async function getSettings(_req, res) {
   const s = await WebsiteSettings.findOne({ key: 'site' }).select('-_id -__v -key -updatedBy -version -createdAt').lean();
   if (!s) throw notFound('Site settings have not been initialised');
   revalidate(res).json(s);
+}
+
+/**
+ * Opens an uploaded PDF in the browser. Cloudinary stores PDFs as "raw" files and serves them as an
+ * unnamed binary download (application/octet-stream + attachment), so the CV button would save a
+ * file called e.g. "imndtrkhkc6as4kogl5a" instead of showing it. This streams the same file with
+ * Content-Type: application/pdf and Content-Disposition: inline.
+ * Only PDFs uploaded through the Media library are served (no arbitrary URLs → no open proxy).
+ */
+export async function openFile(req, res) {
+  const url = typeof req.query.url === 'string' ? req.query.url : '';
+  const media = url && (await Media.findOne({ url, mimeType: 'application/pdf' }).select('url originalName').lean());
+  if (!media) throw notFound('File not found');
+  if (!/^https:\/\//i.test(media.url)) return res.redirect(302, media.url); // local files are already served correctly
+
+  let upstream;
+  try {
+    upstream = await fetch(media.url, { signal: AbortSignal.timeout(20000) });
+  } catch {
+    throw new AppError(502, 'The file could not be loaded. Please try again.');
+  }
+  if (!upstream.ok || !upstream.body) throw new AppError(502, `The file host answered ${upstream.status}. Please try again later.`);
+
+  const name = (media.originalName || 'document.pdf').replace(/[^\w.\- ]+/g, '_').replace(/(\.pdf)?$/i, '.pdf');
+  res.set({
+    'Content-Type': 'application/pdf',
+    'Content-Disposition': `inline; filename="${name}"`,
+    // The URL of an upload never changes, so the browser/CDN may keep it for a day.
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  const len = upstream.headers.get('content-length');
+  if (len) res.set('Content-Length', len);
+  const body = Readable.fromWeb(upstream.body);
+  body.on('error', () => res.destroy());
+  req.on('close', () => body.destroy());
+  body.pipe(res);
 }
 
 export async function resolveRedirectPath(req, res) {

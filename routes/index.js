@@ -48,6 +48,7 @@ publicRouter.get('/projects/:slug', pub.getProject);
 publicRouter.get('/skills', pub.listSkills);
 publicRouter.get('/experience', pub.listExperience);
 publicRouter.get('/redirects/resolve', pub.resolveRedirectPath);
+publicRouter.get('/file', pub.openFile);
 publicRouter.post('/contact', contactLimiter, validate(v.contactSchema), pub.submitContact);
 publicRouter.post('/track', trackLimiter, validate(v.trackSchema), analytics.track);
 

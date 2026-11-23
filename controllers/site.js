@@ -10,7 +10,7 @@ import ContactMessage from '../models/ContactMessage.js';
 import Revision from '../models/Revision.js';
 import Redirect from '../models/Redirect.js';
 import User from '../models/User.js';
-import { badRequest, forbidden, notFound } from '../utils/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { issueSession } from '../middleware/auth.js';
 import { listRevisions, recordRevision } from '../services/revisions.js';
 import { siteHealth } from '../services/siteHealth.js';
@@ -222,6 +222,11 @@ export async function updatePageSeo(req, res) {
 }
 
 export async function createRedirect(req, res) {
+  const { from, to } = req.body;
+  if (from === to.replace(/\/+$/, '')) throw badRequest('The old and new address are the same — that would loop forever.', [{ path: 'to', message: 'Must be different from the old address' }]);
+  if (await Redirect.exists({ from })) {
+    throw conflict(`There is already a redirect from ${from}. Delete it first if you want to change where it goes.`, [{ path: 'from', message: 'A redirect from this address already exists' }]);
+  }
   res.status(201).json(await Redirect.create(req.body));
 }
 

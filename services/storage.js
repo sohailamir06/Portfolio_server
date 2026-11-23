@@ -66,6 +66,8 @@ const localProvider = {
 
 const cloudinaryProvider = {
   save(file, type) {
+    // PDFs are stored as "raw" files. Cloudinary serves those as a binary download, so the site opens
+    // them through /api/public/file (see controllers/public.js), which sends them as application/pdf.
     const resourceType = type.mime === 'application/pdf' ? 'raw' : 'image';
     return new Promise((resolve, reject) => {
       // Signed server-side upload: the API secret never leaves the server.
