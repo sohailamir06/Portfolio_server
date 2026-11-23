@@ -11,7 +11,7 @@ const isSignedIn = (req) => {
   const token = req.cookies?.[SESSION_COOKIE];
   if (!token) return false;
   try {
-    jwt.verify(token, env.SESSION_SECRET);
+    jwt.verify(token, env.SESSION_SECRET, { algorithms: ['HS256'] });
     return true;
   } catch {
     return false;

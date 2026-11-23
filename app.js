@@ -74,7 +74,8 @@ export function createApp() {
         const redirect = await resolveRedirect(req.path);
         if (redirect) return res.redirect(redirect.statusCode, redirect.to);
         const meta = await metaForPath(req.path);
-        const html = meta ? indexHtml.replace(/<title>.*?<\/title>/s, renderHeadTags(meta)) : indexHtml;
+        // Function replacer: a "$&" or "$'" in a page title must be inserted literally, not as a replace pattern.
+        const html = meta ? indexHtml.replace(/<title>.*?<\/title>/s, () => renderHeadTags(meta)) : indexHtml;
         res.status(meta ? 200 : 404).set('Cache-Control', 'no-cache').type('html').send(html);
       } catch (err) {
         next(err);

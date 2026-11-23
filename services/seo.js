@@ -35,12 +35,16 @@ export async function buildRobots() {
 export async function metaForPath(path) {
   const settings = await WebsiteSettings.findOne({ key: 'site' }).lean();
   const seoDefaults = settings?.seo || {};
-  const template = seoDefaults.titleTemplate || '%s';
+  const tpl = seoDefaults.titleTemplate || '%s';
+  // Function replacer so "$&", "$'" etc. in a title are kept literally.
+  const withTemplate = (title) => tpl.replace('%s', () => title);
+  // One canonical address per page: no trailing slash, and /home is the home page at "/".
+  const cleanPath = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path;
   const base = {
     title: settings?.siteTitle || 'Portfolio',
     description: seoDefaults.defaultDescription || settings?.tagline || '',
     image: seoDefaults.ogImage || '',
-    canonical: siteUrl + path,
+    canonical: siteUrl + (cleanPath === '/home' ? '/' : cleanPath),
     noindex: seoDefaults.allowIndexing === false,
     favicon: settings?.favicon || '',
   };
@@ -52,7 +56,7 @@ export async function metaForPath(path) {
     if (!p) return null;
     return {
       ...base,
-      title: template.replace('%s', p.seo?.title || p.title),
+      title: withTemplate(p.seo?.title || p.title),
       description: p.seo?.description || p.summary || base.description,
       image: p.seo?.image || p.featuredImage?.url || base.image,
       canonical: p.seo?.canonical || base.canonical,
@@ -69,7 +73,7 @@ export async function metaForPath(path) {
   const title = seo.title || (slug === 'home' ? settings?.siteTitle : page.published.title);
   return {
     ...base,
-    title: slug === 'home' && !seo.title ? title : template.replace('%s', title),
+    title: slug === 'home' && !seo.title ? title : withTemplate(title),
     description: seo.description || base.description,
     image: seo.image || base.image,
     canonical: seo.canonical || base.canonical,
