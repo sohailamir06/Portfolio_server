@@ -6,7 +6,9 @@ import Project from '../models/Project.js';
 import Skill from '../models/Skill.js';
 import Experience from '../models/Experience.js';
 import Media from '../models/Media.js';
-import ContactMessage from '../models/ContactMessage.js';
+import ContactMessage, { MESSAGE_STATUSES } from '../models/ContactMessage.js';
+
+const MESSAGE_STATUS_SET = new Set(MESSAGE_STATUSES);
 import Revision from '../models/Revision.js';
 import Redirect from '../models/Redirect.js';
 import User from '../models/User.js';
@@ -146,6 +148,29 @@ export async function listMessages(req, res) {
     ContactMessage.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
   res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)), counts: Object.fromEntries(counts.map((c) => [c._id, c.count])) });
+}
+
+// Spreadsheet apps run cells that start with = + - @ as formulas; prefix them so a message can't run code when opened.
+const csvCell = (v) => {
+  let s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
+export async function exportMessages(req, res) {
+  const filter = {};
+  if (typeof req.query.status === 'string' && MESSAGE_STATUS_SET.has(req.query.status)) filter.status = req.query.status;
+  else if (req.query.status !== 'all') filter.status = mongoose.trusted({ $ne: 'spam' });
+  const items = await ContactMessage.find(filter).sort({ createdAt: -1 }).limit(10000).lean();
+  const rows = [['Date', 'Name', 'Email', 'Subject', 'Message', 'Status']].concat(
+    items.map((m) => [new Date(m.createdAt).toISOString().replace('T', ' ').slice(0, 16), m.name, m.email, m.subject, m.message, m.status]),
+  );
+  const csv = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  res
+    .set('Content-Type', 'text/csv; charset=utf-8')
+    .set('Content-Disposition', `attachment; filename="messages-${new Date().toISOString().slice(0, 10)}.csv"`)
+    .set('Cache-Control', 'no-store')
+    .send(csv);
 }
 
 export async function updateMessage(req, res) {

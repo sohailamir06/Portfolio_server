@@ -54,6 +54,79 @@ describe('projects', () => {
     expect(res.status).toBe(400);
   });
 
+  it('saves case-study details and shows them on the public project page only', async () => {
+    const res = await s.post('/api/admin/projects').send({
+      title: 'Case Study',
+      status: 'published',
+      tagline: 'Budgeting for students',
+      client: 'Acme',
+      projectStatus: 'maintained',
+      duration: '3 months',
+      teamSize: '4 people',
+      challenge: 'Students overspend.',
+      solution: 'A simple tracker.',
+      outcome: 'Used by 500 students.',
+      metrics: [{ value: '40%', label: 'faster loads' }, { value: '', label: '' }],
+      features: [{ title: 'Offline mode', description: 'Works without internet' }, { title: '', description: '' }],
+      links: [{ label: 'App Store', url: 'https://apps.apple.com/x' }, { label: 'Empty', url: '' }],
+      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      testimonial: { quote: 'Great work', author: 'Jane', role: 'CTO' },
+    });
+    expect(res.status).toBe(201);
+    // Blank rows from the form are dropped rather than stored.
+    expect(res.body.metrics).toEqual([{ value: '40%', label: 'faster loads' }]);
+    expect(res.body.features).toHaveLength(1);
+    expect(res.body.links).toEqual([{ label: 'App Store', url: 'https://apps.apple.com/x' }]);
+
+    const detail = (await request(app).get('/api/public/projects/case-study')).body;
+    expect(detail).toMatchObject({ tagline: 'Budgeting for students', client: 'Acme', projectStatus: 'maintained', challenge: 'Students overspend.' });
+    expect(detail.testimonial).toEqual({ quote: 'Great work', author: 'Jane', role: 'CTO' });
+
+    // The list stays light: long-form case-study fields are only on the details page.
+    const listed = (await request(app).get('/api/public/projects')).body.find((p) => p.slug === 'case-study');
+    expect(listed.metrics).toHaveLength(1);
+    expect(listed.challenge).toBeUndefined();
+    expect(listed.testimonial).toBeUndefined();
+    await s.del(`/api/admin/projects/${res.body._id}`);
+  });
+
+  it('rejects unsafe extra links, video links and unknown project stages', async () => {
+    expect((await s.post('/api/admin/projects').send({ title: 'Bad', links: [{ label: 'x', url: 'javascript:alert(1)' }] })).status).toBe(400);
+    expect((await s.post('/api/admin/projects').send({ title: 'Bad', videoUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await s.post('/api/admin/projects').send({ title: 'Bad', projectStatus: 'cancelled' })).status).toBe(400);
+  });
+
+  it('duplicates a project as a hidden, non-featured draft with its own address', async () => {
+    const src = (await s.post('/api/admin/projects').send({ title: 'Original', status: 'published', featured: true, technologies: ['React'], tagline: 'Hi' })).body;
+    const res = await s.post(`/api/admin/projects/${src._id}/duplicate`);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ title: 'Original (copy)', slug: 'original-copy', status: 'draft', featured: false, tagline: 'Hi', technologies: ['React'] });
+    expect(res.body._id).not.toBe(src._id);
+    // A second copy gets a different address.
+    expect((await s.post(`/api/admin/projects/${src._id}/duplicate`)).body.slug).toBe('original-copy-2');
+    expect((await request(app).get('/api/public/projects/original-copy')).status).toBe(404);
+  });
+
+  it('suggests related projects by shared category and technologies', async () => {
+    const mk = (title, extra) => s.post('/api/admin/projects').send({ title, status: 'published', ...extra });
+    await mk('Rel Main', { category: 'Mobile', technologies: ['Flutter', 'Firebase'] });
+    await mk('Rel Same Cat', { category: 'Mobile', technologies: ['Swift'] });
+    await mk('Rel Shared Tech', { category: 'Web', technologies: ['firebase'] });
+    await mk('Rel Unrelated', { category: 'Data', technologies: ['Python'] });
+    await mk('Rel Draft', { category: 'Mobile', technologies: ['Flutter'], status: 'draft' });
+    const { related } = (await request(app).get('/api/public/projects/rel-main')).body;
+    expect(related.map((p) => p.slug)).toEqual(['rel-same-cat', 'rel-shared-tech']);
+    expect(related[0].status).toBeUndefined();
+  });
+
+  it('refuses redirects that would hijack the home page or the site’s own addresses', async () => {
+    for (const from of ['/', '/admin', '/Admin/pages', '/API/x', '/preview/abc', '/uploads/a.png']) {
+      const res = await s.post('/api/admin/redirects').send({ from, to: 'https://evil.example/login' });
+      expect(res.status, from).toBe(400);
+    }
+    expect((await s.post('/api/admin/redirects').send({ from: '/old-blog', to: '/projects' })).status).toBe(201);
+  });
+
   it('deletes a project', async () => {
     const created = (await s.post('/api/admin/projects').send({ title: 'Temp' })).body;
     expect((await s.del(`/api/admin/projects/${created._id}`)).status).toBe(200);

@@ -99,4 +99,21 @@ describe('contact form', () => {
     const res = await s.patch(`/api/admin/messages/${list.body.items[0]._id}`).send({ status: 'read' });
     expect(res.body.status).toBe('read');
   });
+
+  it('exports messages as a spreadsheet-safe CSV, admins only', async () => {
+    await ContactMessage.create({ name: '=HYPERLINK("http://evil")', email: 'x@y.z', subject: 'Hi, "there"', message: 'Line 1\nLine 2' });
+    await ContactMessage.create({ name: 'Spammer', email: 's@y.z', message: 'buy now', status: 'spam' });
+    const res = await s.get('/api/admin/messages/export?status=all');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="messages-\d{4}-\d{2}-\d{2}\.csv"/);
+    expect(res.text).toContain('"Date","Name","Email","Subject","Message","Status"');
+    // Formulas are neutralised and quotes are escaped.
+    expect(res.text).toContain(`"'=HYPERLINK(""http://evil"")"`);
+    expect(res.text).toContain('"Hi, ""there"""');
+    expect(res.text).toContain('Spammer');
+    // The default export leaves spam out.
+    expect((await s.get('/api/admin/messages/export')).text).not.toContain('Spammer');
+    expect((await request(app).get('/api/admin/messages/export')).status).toBe(401);
+  });
 });

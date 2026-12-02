@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import Page from '../models/Page.js';
 import Project from '../models/Project.js';
 import Skill from '../models/Skill.js';
@@ -48,11 +49,30 @@ export async function listProjects(req, res) {
   if (typeof req.query.category === 'string' && req.query.category) filter.category = req.query.category;
   const limit = Math.min(Number.parseInt(req.query.limit, 10) || 100, 100);
   const projects = await Project.find(filter)
-    .select(`${PUBLIC_PROJECT_FIELDS} -content -gallery`)
+    .select(`${PUBLIC_PROJECT_FIELDS} -content -gallery -challenge -solution -outcome -features -links -videoUrl -testimonial`)
     .sort({ order: 1, createdAt: -1 })
     .limit(limit)
     .lean();
   revalidate(res).json(projects);
+}
+
+/** Up to 3 other published projects, ranked by shared category and technologies. */
+async function relatedProjects(project) {
+  const tech = new Set((project.technologies || []).map((t) => t.toLowerCase()));
+  const others = await Project.find({ status: 'published', slug: mongoose.trusted({ $ne: project.slug }) })
+    .select('slug title summary category technologies featuredImage order')
+    .sort({ order: 1, createdAt: -1 })
+    .limit(200)
+    .lean();
+  return others
+    .map((p) => ({
+      p,
+      score: (project.category && p.category === project.category ? 2 : 0) + (p.technologies || []).filter((t) => tech.has(t.toLowerCase())).length,
+    }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ p: { order: _order, ...p } }) => p);
 }
 
 export async function getProject(req, res) {
@@ -62,6 +82,7 @@ export async function getProject(req, res) {
   const idx = siblings.findIndex((p) => p.slug === project.slug);
   revalidate(res).json({
     ...project,
+    related: await relatedProjects(project),
     prev: idx > 0 ? siblings[idx - 1] : null,
     next: idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null,
   });

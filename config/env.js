@@ -21,7 +21,7 @@ const schema = z
     PORT: z.coerce.number().int().positive().default(5050),
     MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, 'must be a mongodb:// or mongodb+srv:// URI'),
     MONGODB_TEST_URI: optionalString,
-    CLIENT_URL: z.string().url().default('http://localhost:5173'),
+    CLIENT_URL: z.string().url().default('http://localhost:3000'),
     ADMIN_URL: optionalString,
     SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
     SESSION_TTL_HOURS: z.coerce.number().positive().default(12),

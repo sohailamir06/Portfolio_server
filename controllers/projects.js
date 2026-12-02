@@ -65,6 +65,22 @@ export async function update(req, res) {
   res.json(project);
 }
 
+export async function duplicate(req, res) {
+  const source = await findProject(req.params.id);
+  const { _id, __v, createdAt, updatedAt, publishedAt, slug, order, ...rest } = source.toObject();
+  const title = `${source.title} (copy)`.slice(0, 150);
+  const copy = await Project.create({
+    ...rest,
+    title,
+    slug: await uniqueSlug(`${slug}-copy`),
+    status: 'draft', // a copy is never live until it is reviewed
+    featured: false,
+    order: await Project.countDocuments(),
+  });
+  await recordRevision({ contentType: 'project', contentId: copy._id, snapshot: snapshot(copy), author: req.user._id, action: 'update', note: `Copied from “${source.title}”` });
+  res.status(201).json(copy);
+}
+
 export async function remove(req, res) {
   const project = await findProject(req.params.id);
   await project.deleteOne();

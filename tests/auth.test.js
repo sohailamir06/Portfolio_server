@@ -79,6 +79,15 @@ describe('authentication', () => {
     expect((await s.get('/api/auth/me')).status).toBe(401);
   });
 
+  it('makes a copied session cookie useless after signing out', async () => {
+    const s = await loginAgent();
+    const res = await s.agent.post('/api/auth/login').send({ email: ADMIN.email, password: ADMIN.password });
+    const stolen = res.headers['set-cookie'].find((c) => c.startsWith('pf_session=')).split(';')[0];
+    expect((await request(app).get('/api/auth/me').set('Cookie', stolen)).status).toBe(200);
+    await s.agent.post('/api/auth/logout');
+    expect((await request(app).get('/api/auth/me').set('Cookie', stolen)).status).toBe(401);
+  });
+
   it('has no public registration endpoint', async () => {
     const res = await request(app).post('/api/auth/register').send({ email: 'x@y.z', password: 'abcdefghijk' });
     expect(res.status).toBe(404);

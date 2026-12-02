@@ -80,6 +80,7 @@ admin.put('/projects/reorder', validate(v.reorderSchema), projects.reorder);
 admin.get('/projects/:id', idParam, projects.get);
 admin.put('/projects/:id', idParam, validate(v.projectSchema), projects.update);
 admin.delete('/projects/:id', idParam, projects.remove);
+admin.post('/projects/:id/duplicate', idParam, projects.duplicate);
 admin.get('/projects/:id/revisions', idParam, projects.revisions);
 
 for (const [path, Model, schema, label, sort] of [
@@ -116,6 +117,7 @@ admin.post('/redirects', validate(v.redirectSchema), site.createRedirect);
 admin.delete('/redirects/:id', idParam, site.deleteRedirect);
 
 admin.get('/messages', site.listMessages);
+admin.get('/messages/export', site.exportMessages);
 admin.patch('/messages/:id', idParam, validate(v.messageUpdateSchema), site.updateMessage);
 admin.delete('/messages/:id', idParam, site.deleteMessage);
 

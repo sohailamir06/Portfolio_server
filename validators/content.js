@@ -3,6 +3,7 @@ import { mediaUrl, objectId, plainText, richText, safeUrl, seoSchema, slug } fro
 import { PAGE_TYPES } from '../models/Page.js';
 import { ROLES } from '../models/User.js';
 import { MESSAGE_STATUSES } from '../models/ContactMessage.js';
+import { PROJECT_STAGES } from '../models/Project.js';
 import { sectionsSchema } from '../sections/index.js';
 
 const image = z
@@ -54,6 +55,34 @@ export const projectSchema = z.object({
   role: plainText(120).default(''),
   year: plainText(20).default(''),
   highlights: z.array(plainText(200).min(1)).max(10).default([]),
+  tagline: plainText(200).default(''),
+  client: plainText(120).default(''),
+  projectStatus: z.enum(PROJECT_STAGES).default(''),
+  duration: plainText(60).default(''),
+  teamSize: plainText(60).default(''),
+  challenge: plainText(3000).default(''),
+  solution: plainText(3000).default(''),
+  outcome: plainText(3000).default(''),
+  // Rows left completely empty in the form are dropped instead of failing validation.
+  metrics: z
+    .array(z.object({ value: plainText(30).default(''), label: plainText(80).default('') }))
+    .max(8)
+    .default([])
+    .transform((rows) => rows.filter((r) => r.value || r.label)),
+  features: z
+    .array(z.object({ title: plainText(100).default(''), description: plainText(400).default('') }))
+    .max(12)
+    .default([])
+    .transform((rows) => rows.filter((r) => r.title || r.description)),
+  links: z
+    .array(z.object({ label: plainText(60).default(''), url: safeUrl.default('') }))
+    .max(8)
+    .default([])
+    .transform((rows) => rows.filter((r) => r.url)),
+  videoUrl: safeUrl.default(''),
+  testimonial: z
+    .object({ quote: plainText(1000).default(''), author: plainText(120).default(''), role: plainText(120).default('') })
+    .default({}),
   demoUrl: safeUrl.default(''),
   repoUrl: safeUrl.default(''),
   featured: z.boolean().default(false),
@@ -196,7 +225,8 @@ export const redirectSchema = z.object({
     .string()
     .trim()
     .regex(/^\/[^\s?#]*$/, 'Must be a site path starting with /')
-    .refine((v) => !v.startsWith('/api') && !v.startsWith('/admin'), 'Cannot redirect /api or /admin paths')
+    // Paths the site itself needs (compared case-insensitively: the app's routes are), plus the home page.
+    .refine((v) => v !== '/' && !/^\/(api|admin|preview|uploads)(\/|$)/i.test(v), 'This address is used by the site itself and cannot be redirected')
     // Incoming paths are matched without a trailing slash, so store them the same way.
     .transform((v) => (v.length > 1 ? v.replace(/\/+$/, '') || '/' : v)),
   to: safeUrl.refine((v) => v !== '', 'Please add the new address'),

@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
-import { clearSession, issueSession } from '../middleware/auth.js';
+import { SESSION_COOKIE, clearSession, issueSession, revokeSession } from '../middleware/auth.js';
 import { unauthorized } from '../utils/errors.js';
 
 // Always run a bcrypt compare so unknown emails are not measurably faster to reject.
@@ -20,7 +20,9 @@ export async function login(req, res) {
   res.json({ user: user.toJSON(), csrfToken });
 }
 
-export function logout(_req, res) {
+export async function logout(req, res) {
+  const token = req.cookies?.[SESSION_COOKIE];
+  if (token) await revokeSession(String(token));
   clearSession(res);
   res.json({ ok: true });
 }
