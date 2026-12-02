@@ -17,7 +17,10 @@ import { env } from '../config/env.js';
 const PUBLIC_PROJECT_FIELDS = '-__v -status -createdAt';
 
 // ETag + revalidation: browsers reuse responses until content changes, but never serve stale content after a publish.
-const revalidate = (res) => res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+// Browsers always re-check, but Vercel's CDN may serve a copy for 60s, then a stale copy while it refreshes in the
+// background, so visitors don't wait for a sleeping server. Published edits appear within about a minute.
+const revalidate = (res) =>
+  res.set({ 'Cache-Control': 'public, max-age=0, must-revalidate', 'Vercel-CDN-Cache-Control': 'max-age=60, stale-while-revalidate=604800' });
 
 /** Shapes published page content for visitors. Hidden sections are removed server-side. */
 export function toPublicPage(page, content = page.published) {

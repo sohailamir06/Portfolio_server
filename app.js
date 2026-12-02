@@ -51,7 +51,17 @@ export function createApp() {
   app.use(cookieParser());
   app.use(mongoSanitize);
 
-  app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true, index: false, dotfiles: 'deny' }));
+  // Upload file names are random and never reused, so the CDN can keep them for a year.
+  app.use(
+    '/uploads',
+    express.static(UPLOAD_DIR, {
+      maxAge: '30d',
+      immutable: true,
+      index: false,
+      dotfiles: 'deny',
+      setHeaders: (res) => res.set('Vercel-CDN-Cache-Control', 'max-age=31536000, immutable'),
+    }),
+  );
 
   app.get('/robots.txt', async (_req, res) => res.type('text/plain').send(await buildRobots()));
   app.get('/sitemap.xml', async (_req, res) => res.type('application/xml').send(await buildSitemap()));
